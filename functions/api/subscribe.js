@@ -5,7 +5,7 @@ const digest = async value => Array.from(new Uint8Array(await crypto.subtle.dige
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2,"0")).join("");
 const reply = (message, status=200) => Response.json({message},{status,headers:{"Cache-Control":"no-store"}});
 export async function onRequestPost({request,env}) {
-  if (!env.DB || !env.RESEND_API_KEY) return reply("Subscriptions are not available yet.",503);
+  if (!env.DB || !env.RESEND_SUBSCRIPTIONS_API_KEY) return reply("Subscriptions are not available yet.",503);
   if (request.headers.get("origin") !== ORIGIN) return reply("Invalid request.",403);
   if (Number(request.headers.get("content-length") || 0) > 4096) return reply("Request too large.",413);
   let data;
@@ -30,7 +30,7 @@ export async function onRequestPost({request,env}) {
   ]);
   const link = ORIGIN+"/api/confirm?token="+encodeURIComponent(confirm);
   const result = await fetch("https://api.resend.com/emails",{
-    method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},
+    method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_SUBSCRIPTIONS_API_KEY,"Content-Type":"application/json"},
     body:JSON.stringify({from:FROM,to:[email],reply_to:"postcard@postcardsfromben.com",subject:"Confirm your Postcards from Ben subscription",text:`Thanks for joining Postcards from Ben!\n\nConfirm your email address:\n${link}\n\nIf you didn't request this, simply ignore this message.`})
   });
   if (!result.ok) {
