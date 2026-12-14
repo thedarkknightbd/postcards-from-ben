@@ -51,7 +51,7 @@ async function loadTripMap() {
             await loadMapLibre();
 
         const response =
-            await fetch(tripSource);
+            await fetch(tripSource, {cache: "no-store"});
 
         if (!response.ok) {
 
@@ -80,6 +80,8 @@ async function loadTripMap() {
     ===================================== */
 
     const routeFeatures = [];
+    const gaps = [];
+    const {publishedRoute, routeNotice} = await import("/js/published-route.js");
     const markerStops = [];
 
     const bounds =
@@ -93,10 +95,10 @@ async function loadTripMap() {
         try {
 
             const response =
-                await fetch(dayReference.file);
+                await fetch(dayReference.file, {cache: "no-store"});
 
             if (!response.ok) {
-                continue;
+                gaps.push(Number(dayReference.file.match(/day-(\d+)/)?.[1])); continue;
             }
 
             day =
@@ -109,7 +111,7 @@ async function loadTripMap() {
                 dayReference.file
             );
 
-            continue;
+                gaps.push(Number(dayReference.file.match(/day-(\d+)/)?.[1])); continue;
         }
 
 
@@ -160,347 +162,12 @@ async function loadTripMap() {
         );
 
 
-        /* =====================================
-           LOAD REAL DRIVE / WALK GEOMETRY
-        ===================================== */
-
-        let detailedRouteData = null;
-        let railRouteData = null;
-
-        try {
-
-            const routeFile =
-                dayReference.file
-                    .replace(
-                        /^data\//,
-                        "routes/"
-                    )
-                    .replace(
-                        /\.json$/,
-                        ".geojson"
-                    );
-
-
-            const routeResponse =
-                await fetch(routeFile);
-
-
-            if (routeResponse.ok) {
-
-                detailedRouteData =
-                    await routeResponse.json();
-
-            }
-
-        } catch (error) {
-
-            console.warn(
-                `Detailed route unavailable for Day ${day.dayNumber}:`,
-                error
-            );
-
-        }
-
-
-        /* =====================================
-           LOAD REAL RAIL GEOMETRY
-        ===================================== */
-
-        try {
-
-            const railFile =
-                dayReference.file
-                    .replace(
-                        /^data\//,
-                        "routes/"
-                    )
-                    .replace(
-                        /\.json$/,
-                        "-rail.geojson"
-                    );
-
-            const railResponse =
-                await fetch(railFile);
-
-            if (railResponse.ok) {
-
-                railRouteData =
-                    await railResponse.json();
-
-            }
-
-        } catch (error) {
-
-            console.warn(
-                `Rail route unavailable for Day ${day.dayNumber}:`,
-                error
-            );
-
-        }
-
-
-        // Days 18 and 20 use road-following geometry from the public OSRM
-        // driving service. Day 20 is hotel → Wiesbaden → hotel.
-        // Other days retain their saved, precomputed routes.
-        if ([18, 20].includes(Number(day.dayNumber))) {
-            try {
-                const waypointString = mappedStops.map(({ stop }) =>
-                    Number(stop.longitude) + "," + Number(stop.latitude)
-                ).join(";");
-                const endpoint = "https://router.project-osrm.org/route/v1/driving/" +
-                    waypointString + "?overview=full&geometries=geojson";
-                const response = await fetch(endpoint);
-                if (!response.ok) throw new Error("Routing service unavailable");
-                const result = await response.json();
-                const road = result.routes && result.routes[0];
-                if (!road || !road.geometry || road.geometry.coordinates.length < 2) {
-                    throw new Error("No driving route returned");
-                }
-                detailedRouteData = {
-                    type: "FeatureCollection",
-                    features: [{
-                        type: "Feature",
-                        properties: {
-                            mode: "drive",
-                            fromStopIndex: 0,
-                            toStopIndex: mappedStops.length - 1,
-                            fromName: mappedStops[0].stop.name,
-                            toName: mappedStops[mappedStops.length - 1].stop.name,
-                            distanceMeters: road.distance,
-                            durationSeconds: road.duration
-                        },
-                        geometry: road.geometry
-                    }]
-                };
-            } catch (error) {
-                console.warn(`Day ${day.dayNumber} road geometry unavailable:`, error);
-            }
-        }
-
-        const coveredSegments =
-            new Set();
-
-
-        /* =====================================
-           ADD REAL DRIVE / WALK ROUTES
-        ===================================== */
-
-        if (
-            detailedRouteData &&
-            Array.isArray(
-                detailedRouteData.features
-            )
-        ) {
-
-            detailedRouteData.features.forEach(
-                feature => {
-
-                    const properties =
-                        feature.properties || {};
-
-                    const startIndex =
-                        Number(
-                            properties.fromStopIndex
-                        );
-
-                    const endIndex =
-                        Number(
-                            properties.toStopIndex
-                        );
-
-
-                    if (
-                        Number.isFinite(startIndex) &&
-                        Number.isFinite(endIndex)
-                    ) {
-
-                        for (
-                            let index = startIndex;
-                            index < endIndex;
-                            index++
-                        ) {
-
-                            coveredSegments.add(
-                                index
-                            );
-
-                        }
-
-                    }
-
-
-                    routeFeatures.push({
-
-                        ...feature,
-
-                        properties: {
-
-                            ...properties,
-
-                            dayNumber:
-                                day.dayNumber,
-
-                            title:
-                                day.title
-
-                        }
-
-                    });
-
-                }
-            );
-
-        }
-
-
-        /* =====================================
-           REAL TRAIN ROUTE
-        ===================================== */
-
-        if (
-            railRouteData &&
-            Array.isArray(
-                railRouteData.features
-            )
-        ) {
-
-            railRouteData.features.forEach(
-                feature => {
-
-                    routeFeatures.push({
-
-                        ...feature,
-
-                        properties: {
-
-                            ...(feature.properties || {}),
-
-                            dayNumber:
-                                day.dayNumber,
-
-                            title:
-                                day.title
-
-                        }
-
-                    });
-
-                }
-            );
-
-        }
-
-
-        /* =====================================
-           FALLBACK TRANSPORT SEGMENTS
-        ===================================== */
-
-        for (
-            let i = 0;
-            i < mappedStops.length - 1;
-            i++
-        ) {
-
-            const fromItem =
-                mappedStops[i];
-
-            const toItem =
-                mappedStops[i + 1];
-
-            const fromStop =
-                fromItem.stop;
-
-            const toStop =
-                toItem.stop;
-
-            const mode =
-                fromStop.transportToNext ||
-                dayReference.mode ||
-                "drive";
-
-
-            if (mode === "local") {
-                continue;
-            }
-
-
-            if (
-                mode === "train" &&
-                railRouteData &&
-                Array.isArray(
-                    railRouteData.features
-                ) &&
-                railRouteData.features.length > 0
-            ) {
-                continue;
-            }
-
-
-            /*
-             * Skip segments already represented
-             * by real driving/walking geometry.
-             */
-
-            if (
-                coveredSegments.has(
-                    fromItem.index
-                )
-            ) {
-                continue;
-            }
-
-
-            // Do not misrepresent the revised Day 18 route as straight roads
-            // if the live driving geometry cannot be retrieved.
-            if ([17, 18, 20].includes(Number(day.dayNumber)) && mode === "drive") {
-                continue;
-            }
-
-            routeFeatures.push({
-
-                type: "Feature",
-
-                properties: {
-
-                    mode,
-
-                    dayNumber:
-                        day.dayNumber,
-
-                    title:
-                        day.title
-
-                },
-
-                geometry: {
-
-                    type: "LineString",
-
-                    coordinates: [
-                        [
-                            Number(
-                                fromStop.longitude
-                            ),
-                            Number(
-                                fromStop.latitude
-                            )
-                        ],
-                        [
-                            Number(
-                                toStop.longitude
-                            ),
-                            Number(
-                                toStop.latitude
-                            )
-                        ]
-                    ]
-
-                }
-
-            });
-
-        }
-
+        const route = await publishedRoute(day, dayReference.file);
+        routeFeatures.push(...route.features);
+        if (route.incomplete) gaps.push(day.dayNumber);
+    }
+    if (gaps.length) {
+        routeNotice(mapElement, "Incomplete route data for " + gaps.map(n => "Day " + n).join(", ") + ". Only available sections are drawn.");
     }
 
 
