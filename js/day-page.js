@@ -121,6 +121,8 @@ async function loadDayPage() {
 
     const {publishedRoute, routeNotice} = await import("/js/published-route.js");
     const published = await publishedRoute(data, source);
+    const reconstruction = published.features.find(f => f.properties?.reconstructedFromScreenshots);
+    if (reconstruction) routeNotice(dayMap, reconstruction.properties.routeNote);
     if (published.incomplete) {
         routeNotice(dayMap, "Some route sections are unavailable. The stops are shown for reference.");
     }
