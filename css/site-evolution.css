@@ -2,7 +2,8 @@
 :root{--evo-ink:#192b32;--evo-paper:#f8f6f1;--evo-accent:#38665d}
 html{scroll-behavior:smooth}
 body{background:var(--evo-paper);color:var(--evo-ink)}
-.evolution-intro{position:relative;min-height:min(750px,85svh);display:grid;grid-template-columns:1.02fr .98fr;background:#18383c;color:#fff;overflow:hidden}
+.evolution-intro + main {padding-top:0}
+.evolution-intro{padding:0;position:relative;min-height:min(750px,85svh);display:grid;grid-template-columns:1.02fr .98fr;background:#18383c;color:#fff;overflow:hidden}
 .evolution-intro-inner{align-self:center;padding:clamp(3rem,7vw,8rem) clamp(1.5rem,6vw,7rem);position:relative;z-index:1}
 .evolution-intro .section-kicker{color:#c6e0d5;letter-spacing:.18em}
 .evolution-intro h1{font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:clamp(3rem,5.6vw,6rem);line-height:1.08;letter-spacing:-.035em;margin:1.2rem 0}
@@ -117,8 +118,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
    more compact; preserve the existing imagery, palette, and content. */
 @media (min-width: 761px) {
   .evolution-intro {
-    height: clamp(410px, 51svh, 510px);
-    min-height: 0;
+    height: auto;
+    min-height: clamp(410px, 51svh, 510px);
     grid-template-columns: 1fr 1fr;
   }
   .evolution-intro-inner {
@@ -174,7 +175,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 }
 #latest-postcard-section>h2 {font-size:clamp(1.65rem,2.4vw,2rem);margin-bottom:1rem}
 #latest-postcard-section .latest-postcard-card {
-  max-height: 280px;
+  max-height: none;
   grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr);
   border-radius:14px;
 }
@@ -219,7 +220,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 .evo-correspondence-heading h2 {font-size:clamp(2.2rem,3.6vw,3.2rem)}
 .redesign-friends {max-width:1120px!important;margin:3rem auto!important}
 @media (min-width:761px) and (max-width:1050px) {
-  .evolution-intro {height:460px}
+  .evolution-intro {min-height:460px}
   .evolution-intro-inner {padding:1.6rem 2rem}
   .evolution-intro h1 {font-size:clamp(2.35rem,4.1vw,3rem)}
   .evolution-feature {margin:2.75rem auto}
@@ -239,6 +240,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
   .evolution-feature-copy>p:not(.section-kicker) {font-size:.96rem;line-height:1.55}
   #latest-postcard-section {margin:2.4rem auto;padding:0 1.25rem}
   #latest-postcard-section .latest-postcard-card {max-height:none;grid-template-columns:1fr}
+  #latest-postcard-section .latest-postcard-photo-link,
   #latest-postcard-section .latest-postcard-photo-link,
   #latest-postcard-section .latest-postcard-photo-link img {height:205px;min-height:0}
   #latest-postcard-section .latest-postcard-copy {padding:1.3rem}
